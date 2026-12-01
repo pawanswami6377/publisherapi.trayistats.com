@@ -1,16 +1,23 @@
 ﻿const express = require("express");
 const cors = require("cors");
+const { config } = require("./config/env");
 const {
     connectDatabase,
     isDatabaseConnected,
     disconnectDatabase
-} = require("../mssqlpool");
-const { executeQuery } = require("../querywrapper");
+} = require("./db/mssqlpool");
+const { executeQuery } = require("./db/querywrapper");
+const apiRoutes = require("./routes");
+const { notFoundHandler, errorHandler } = require("./middleware/errorHandler");
 
 const app = express();
 
-app.use(cors());
-app.use(express.json());
+const corsOptions = config.corsOrigin === "*"
+    ? {}
+    : { origin: config.corsOrigin.split(",").map((origin) => origin.trim()) };
+
+app.use(cors(corsOptions));
+app.use(express.json({ limit: "1mb" }));
 
 app.get("/", (req, res) => {
     res.status(200).send("Publisher API Backend is Running!");
@@ -20,7 +27,7 @@ app.get("/api/health", (req, res) => {
     res.status(200).json({
         success: true,
         message: "Publisher API Backend is Working!",
-        environment: process.env.NODE_ENV || "development",
+        environment: config.nodeEnv,
         database: isDatabaseConnected() ? "connected" : "disconnected"
     });
 });
@@ -28,7 +35,6 @@ app.get("/api/health", (req, res) => {
 app.get("/api/db-test", async (req, res) => {
     try {
         const result = await executeQuery("SELECT 1 AS connected");
-
         res.status(200).json({
             success: true,
             message: "Database connection is working",
@@ -38,24 +44,20 @@ app.get("/api/db-test", async (req, res) => {
         res.status(503).json({
             success: false,
             message: "Database connection is not available",
-            error: error.message
+            ...(config.nodeEnv === "development" ? { error: error.message } : {})
         });
     }
 });
 
-app.use((req, res) => {
-    res.status(404).json({
-        success: false,
-        message: "API route not found"
-    });
-});
+app.use("/api", apiRoutes);
 
-const PORT = Number(process.env.PORT) || 5000;
+app.use(notFoundHandler);
+app.use(errorHandler);
 
-const server = app.listen(PORT, () => {
-    console.log(`Publisher API running at http://localhost:${PORT}`);
-    console.log(`Health Check: http://localhost:${PORT}/api/health`);
-    console.log(`Database Test: http://localhost:${PORT}/api/db-test`);
+const server = app.listen(config.port, () => {
+    console.log(`Publisher API running at http://localhost:${config.port}`);
+    console.log(`Health Check: http://localhost:${config.port}/api/health`);
+    console.log(`Database Test: http://localhost:${config.port}/api/db-test`);
 
     connectDatabase().catch((error) => {
         console.error("Database connection failed:", error.message);
@@ -65,6 +67,11 @@ const server = app.listen(PORT, () => {
 
 async function shutdown() {
     console.log("Shutting down backend...");
+    const forceExitTimer = setTimeout(() => {
+        process.exit(1);
+    }, 5000);
+    forceExitTimer.unref();
+
     server.close(async () => {
         try {
             await disconnectDatabase();
