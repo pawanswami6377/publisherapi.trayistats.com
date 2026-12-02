@@ -1,5 +1,3 @@
-const { config } = require("../config/env");
-
 function notFoundHandler(req, res) {
     res.status(404).json({
         success: false,
@@ -16,10 +14,6 @@ function errorHandler(err, req, res, _next) {
 
     if (err.code) {
         response.code = err.code;
-    }
-
-    if (config.nodeEnv === "development" && status >= 500 && err.stack) {
-        response.stack = err.stack;
     }
 
     res.status(status).json(response);

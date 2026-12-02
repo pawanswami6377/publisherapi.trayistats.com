@@ -1,10 +1,13 @@
-const { config } = require("../config/env");
 const database = require("../dao");
 const { encryptPassword, decryptPassword } = require("../utils/crypto");
 const { signToken } = require("../utils/jwt");
+const { message } = require("../helper/message");
 
-function createHttpError(status, message, code) {
-    const error = new Error(message);
+const VENDOR_ROLE_ID = 12;
+const PASSWORD_EXPIRY_DAYS = 30;
+
+function createHttpError(status, errorMessage, code) {
+    const error = new Error(errorMessage);
     error.status = status;
     if (code) {
         error.code = code;
@@ -19,7 +22,7 @@ class AuthService {
         }
         const diffInMs = Date.now() - new Date(passwordSetAt).getTime();
         const diffInDays = diffInMs / (1000 * 60 * 60 * 24);
-        return diffInDays > config.passwordExpiryDays;
+        return diffInDays > PASSWORD_EXPIRY_DAYS;
     }
 
     formatUser(user) {
@@ -47,7 +50,7 @@ class AuthService {
         const existingUser = await database.authDao.findUserByUserName(normalizedEmail);
 
         if (existingUser) {
-            throw createHttpError(409, "An account with this email already exists");
+            throw createHttpError(409, message.IS_EMAIL_EXIST);
         }
 
         const encryptedPassword = encryptPassword(password);
@@ -59,7 +62,7 @@ class AuthService {
 
         const createdUser = insertedId ? await database.authDao.findUserById(insertedId) : null;
         if (!createdUser) {
-            throw createHttpError(500, "Failed to create user account");
+            throw createHttpError(500, message.CREATE_FAILED);
         }
 
         return {
@@ -73,32 +76,28 @@ class AuthService {
         const user = await database.authDao.findUserByUserName(normalizedEmail);
 
         if (!user) {
-            throw createHttpError(401, "Invalid email or password");
+            throw createHttpError(401, message.UN_AUTHORIZED);
         }
 
-        if (Number(user.UserRoleId) !== config.vendorRoleId) {
-            throw createHttpError(403, "Access denied for this account role");
-        }
+        // if (Number(user.UserRoleId) !== VENDOR_ROLE_ID) {
+        //     throw createHttpError(403, message.ROLE_DENIED);
+        // }
 
         if (Number(user.IsActive) !== 1) {
-            throw createHttpError(403, "Account is deactivated");
+            throw createHttpError(403, message.ACCOUNT_DEACTIVATE);
         }
 
         if (!user.Password) {
-            throw createHttpError(401, "Password is not set for this account");
+            throw createHttpError(401, message.PASSWORD_NOT_SET);
         }
 
         const decryptedPassword = decryptPassword(user.Password);
         if (!decryptedPassword || decryptedPassword !== password) {
-            throw createHttpError(401, "Invalid email or password");
+            throw createHttpError(401, message.UN_AUTHORIZED);
         }
 
         if (this.isPasswordExpired(user.PasswordSetAt)) {
-            throw createHttpError(
-                403,
-                "Password has expired after 30 days. Please generate a new password.",
-                "PASSWORD_EXPIRED"
-            );
+            throw createHttpError(403, message.EXPIRE_PASS, "PASSWORD_EXPIRED");
         }
 
         return {
@@ -110,19 +109,19 @@ class AuthService {
     async getProfile(userId) {
         const user = await database.authDao.findUserById(userId);
         if (!user) {
-            throw createHttpError(404, "User not found");
+            throw createHttpError(404, message.NOT_FOUND);
         }
 
-        if (Number(user.UserRoleId) !== config.vendorRoleId || Number(user.IsActive) !== 1) {
-            throw createHttpError(403, "Account is not authorized or deactivated");
+        if (Number(user.UserRoleId) !== VENDOR_ROLE_ID) {
+            throw createHttpError(403, message.ROLE_DENIED);
+        }
+
+        if (Number(user.IsActive) !== 1) {
+            throw createHttpError(403, message.ACCOUNT_DEACTIVATE);
         }
 
         if (this.isPasswordExpired(user.PasswordSetAt)) {
-            throw createHttpError(
-                403,
-                "Password has expired after 30 days. Please generate a new password.",
-                "PASSWORD_EXPIRED"
-            );
+            throw createHttpError(403, message.EXPIRE_PASS, "PASSWORD_EXPIRED");
         }
 
         return this.formatUser(user);

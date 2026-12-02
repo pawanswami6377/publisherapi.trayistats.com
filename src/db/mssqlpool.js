@@ -1,5 +1,24 @@
 const sql = require("mssql");
-const { getDatabaseConfig } = require("../config/env");
+
+const dbConfig = {
+    server: "68.178.207.198",
+    user: "tsstagingplatform",
+    password: "@TSStaging$123106",
+    database: "staging_tsplatform",
+    connectionTimeout: 60000,
+    requestTimeout: 60000,
+    options: {
+        trustedConnection: true,
+        encrypt: true,
+        enableArithAbort: true,
+        trustServerCertificate: true
+    },
+    port: 1433,
+    pool: {
+        min: 1,
+        max: 100
+    }
+};
 
 let pool = null;
 let connectingPromise = null;
@@ -14,7 +33,7 @@ async function connectDatabase() {
     }
 
     connectingPromise = (async () => {
-        const newPool = new sql.ConnectionPool(getDatabaseConfig());
+        const newPool = new sql.ConnectionPool(dbConfig);
         newPool.on("error", (error) => {
             console.error("MSSQL Pool Error:", error.message);
             if (pool === newPool) {
@@ -25,7 +44,7 @@ async function connectDatabase() {
         try {
             await newPool.connect();
             pool = newPool;
-            console.log("MSSQL Database Connected Successfully");
+            console.log("Connected to MSSQL database");
             return pool;
         } catch (error) {
             try {

@@ -1,5 +1,6 @@
 const { executeQuery, executeInsert } = require("../db/querywrapper");
-const { config } = require("../config/env");
+
+const VENDOR_ROLE_ID = 12;
 
 class AuthDao {
     async findUserByUserName(userName) {
@@ -28,7 +29,7 @@ class AuthDao {
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
         `;
         const now = new Date();
-        const values = [name, userName, encryptedPassword, config.vendorRoleId, 1, now, isTest ? 1 : 0, 0, now];
+        const values = [name, userName, encryptedPassword, VENDOR_ROLE_ID, 1, now, isTest ? 1 : 0, 0, now];
 
         return executeInsert(query, values);
     }

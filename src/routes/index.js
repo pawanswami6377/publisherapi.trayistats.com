@@ -1,8 +1,10 @@
 const express = require("express");
-const authRoutes = require("./authRoutes");
+const publicRoute = require("./publicRoute");
+const privateRoute = require("./privateRoute");
 
 const router = express.Router();
 
-router.use("/auth", authRoutes);
+router.use(publicRoute);
+router.use(privateRoute);
 
 module.exports = router;

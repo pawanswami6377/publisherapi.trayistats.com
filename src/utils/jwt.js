@@ -1,15 +1,17 @@
 const jwt = require("jsonwebtoken");
-const { config } = require("../config/env");
+
+const jwtKey = "abcdefgdjkjhgjhjh3234343@4345ghgh";
+const jwtExpiresIn = "12h";
 
 function signToken(payload) {
-    return jwt.sign(payload, config.jwtSecret, {
+    return jwt.sign(payload, jwtKey, {
         algorithm: "HS256",
-        expiresIn: config.jwtExpiresIn
+        expiresIn: jwtExpiresIn
     });
 }
 
 function verifyToken(token) {
-    return jwt.verify(token, config.jwtSecret, {
+    return jwt.verify(token, jwtKey, {
         algorithms: ["HS256"]
     });
 }

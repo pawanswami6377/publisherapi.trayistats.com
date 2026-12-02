@@ -1,6 +1,5 @@
 ﻿const express = require("express");
 const cors = require("cors");
-const { config } = require("./config/env");
 const {
     connectDatabase,
     isDatabaseConnected,
@@ -11,13 +10,11 @@ const apiRoutes = require("./routes");
 const { notFoundHandler, errorHandler } = require("./middleware/errorHandler");
 
 const app = express();
+const PORT = 5000;
 
-const corsOptions = config.corsOrigin === "*"
-    ? {}
-    : { origin: config.corsOrigin.split(",").map((origin) => origin.trim()) };
-
-app.use(cors(corsOptions));
-app.use(express.json({ limit: "1mb" }));
+app.use(cors());
+app.use(express.json({ limit: "50mb" }));
+app.use(express.urlencoded({ extended: true }));
 
 app.get("/", (req, res) => {
     res.status(200).send("Publisher API Backend is Running!");
@@ -27,7 +24,6 @@ app.get("/api/health", (req, res) => {
     res.status(200).json({
         success: true,
         message: "Publisher API Backend is Working!",
-        environment: config.nodeEnv,
         database: isDatabaseConnected() ? "connected" : "disconnected"
     });
 });
@@ -44,7 +40,7 @@ app.get("/api/db-test", async (req, res) => {
         res.status(503).json({
             success: false,
             message: "Database connection is not available",
-            ...(config.nodeEnv === "development" ? { error: error.message } : {})
+            error: error.message
         });
     }
 });
@@ -54,14 +50,13 @@ app.use("/api", apiRoutes);
 app.use(notFoundHandler);
 app.use(errorHandler);
 
-const server = app.listen(config.port, () => {
-    console.log(`Publisher API running at http://localhost:${config.port}`);
-    console.log(`Health Check: http://localhost:${config.port}/api/health`);
-    console.log(`Database Test: http://localhost:${config.port}/api/db-test`);
+const server = app.listen(PORT, () => {
+    console.log(`Publisher API running at http://localhost:${PORT}`);
+    console.log(`Health Check: http://localhost:${PORT}/api/health`);
+    console.log(`Database Test: http://localhost:${PORT}/api/db-test`);
 
     connectDatabase().catch((error) => {
         console.error("Database connection failed:", error.message);
-        console.log("Backend is running; configure your .env database details to enable SQL queries.");
     });
 });
 
