@@ -31,6 +31,8 @@ class AuthService {
             name: user.Name,
             email: user.UserName,
             userRoleId: user.UserRoleId,
+            vendorGuid: user.VendorGUID || user.ClientId || null,
+            vendorName: user.VendorName || null,
             isActive: Boolean(user.IsActive),
             passwordSetAt: user.PasswordSetAt || null
         };
@@ -41,11 +43,12 @@ class AuthService {
             Id: user.Id,
             UserName: user.UserName,
             UserRoleId: user.UserRoleId,
+            VendorGUID: user.VendorGUID || user.ClientId || null,
             IsActive: user.IsActive
         });
     }
 
-    async signup({ name, email, password }) {
+    async signup({ name, company, email, password }) {
         const normalizedEmail = email.trim().toLowerCase();
         const existingUser = await database.authDao.findUserByUserName(normalizedEmail);
 
@@ -54,13 +57,14 @@ class AuthService {
         }
 
         const encryptedPassword = encryptPassword(password);
-        const insertedId = await database.authDao.createVendorUser({
+        const { userId } = await database.authDao.createVendorAndUser({
             name: name.trim(),
+            companyName: company ? company.trim() : name.trim(),
             userName: normalizedEmail,
             encryptedPassword
         });
 
-        const createdUser = insertedId ? await database.authDao.findUserById(insertedId) : null;
+        const createdUser = userId ? await database.authDao.findUserById(userId) : null;
         if (!createdUser) {
             throw createHttpError(500, message.CREATE_FAILED);
         }
@@ -79,9 +83,9 @@ class AuthService {
             throw createHttpError(401, message.UN_AUTHORIZED);
         }
 
-        // if (Number(user.UserRoleId) !== VENDOR_ROLE_ID) {
-        //     throw createHttpError(403, message.ROLE_DENIED);
-        // }
+        if (Number(user.UserRoleId) !== VENDOR_ROLE_ID) {
+            throw createHttpError(403, message.ROLE_DENIED);
+        }
 
         if (Number(user.IsActive) !== 1) {
             throw createHttpError(403, message.ACCOUNT_DEACTIVATE);

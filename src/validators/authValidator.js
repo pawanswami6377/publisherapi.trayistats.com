@@ -6,6 +6,10 @@ const signupSchema = Joi.object({
         "string.min": "Name must be at least 2 characters",
         "any.required": "Name is required"
     }),
+    company: Joi.string().trim().min(2).max(64).optional().allow("").messages({
+        "string.min": "Company name must be at least 2 characters",
+        "string.max": "Company name cannot exceed 64 characters"
+    }),
     email: Joi.string().trim().email().max(150).required().messages({
         "string.empty": "Email is required",
         "string.email": "Please provide a valid email address",
